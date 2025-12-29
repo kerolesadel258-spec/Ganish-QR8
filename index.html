@@ -1,0 +1,427 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق الخدمة الذكي - جنش</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --danger: #e74c3c; --success: #27ae60; --warning: #f39c12; --bg: #f4f7f6; --white: #ffffff; }
+        #splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10000; color: white; transition: opacity 0.5s ease; }
+        .splash-logo { font-size: 80px; margin-bottom: 20px; }
+        .splash-text { font-size: 24px; font-weight: bold; }
+        .designer-tag { font-size: 18px; color: var(--accent); margin-top: 10px; border-top: 1px solid #ffffff44; padding-top: 10px; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; direction: rtl; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .dashboard { text-align: center; padding: 40px 15px; }
+        #clock { color: #7f8c8d; font-size: 14px; margin-bottom: 30px; font-weight: bold; }
+        .main-buttons { display: grid; gap: 12px; max-width: 100%; margin: auto; }
+        .menu-btn { padding: 20px; font-size: 18px; border: none; border-radius: 15px; cursor: pointer; background: var(--primary); color: white; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.3s; }
+        .menu-btn:active { transform: scale(0.95); }
+        
+        .sync-container { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; padding: 15px; background: #eef2f3; border-radius: 15px; border: 1px dashed var(--accent); }
+        .sync-btn { padding: 12px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; }
+        .export-btn { background: #8e44ad; }
+        .import-btn { background: #27ae60; }
+
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); overflow-y: auto; }
+        .modal-content { background: var(--white); margin: 0 auto; padding: 20px; width: 100%; min-height: 100%; box-sizing: border-box; position: relative; border-radius: 0; }
+        .close { position: absolute; left: 15px; top: 15px; font-size: 35px; cursor: pointer; color: #e74c3c; z-index: 1010; font-weight: bold; }
+        .table-wrapper { max-height: 40vh; overflow-y: auto; border: 1px solid #ddd; margin-top: 15px; border-radius: 10px; background: white; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px 10px; border-bottom: 1px solid #eee; text-align: right; font-size: 14px; }
+        th { background: #f8f9fa; position: sticky; top: 0; color: var(--primary); }
+        .del-btn { background: var(--danger); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+        .clear-all-btn { background: #c0392b; color: white; border: none; padding: 12px; border-radius: 10px; margin-top: 20px; cursor: pointer; width: 100%; font-weight: bold; font-size: 14px; }
+        .count-badge { background: var(--accent); color: white; padding: 5px 12px; border-radius: 20px; font-size: 14px; margin-bottom: 10px; display: inline-block; }
+        .count-link { color: var(--accent); font-weight: bold; background: #e1f5fe; padding: 6px 10px; border-radius: 6px; display: inline-block; cursor: pointer; text-decoration: underline; }
+        #reader { width: 100%; background: black; border-radius: 15px; overflow: hidden; min-height: 250px; position: relative; }
+        #scanStatus { padding: 15px; text-align: center; margin-top: 10px; font-weight: bold; border-radius: 10px; background: #eee; font-size: 14px; }
+        .search-input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #ddd; box-sizing: border-box; font-family: inherit; }
+        
+        #toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; width: 90%; max-width: 400px; }
+        .toast { padding: 15px 20px; border-radius: 12px; color: white; font-weight: bold; margin-bottom: 10px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        #qrPopupModal, #historyPopupModal, #syncModal { z-index: 2000; background: rgba(0,0,0,0.9); }
+        .popup-box { min-height: auto !important; width: 85% !important; margin: 20% auto !important; border-radius: 20px !important; padding: 30px !important; text-align: center; background: white; position: relative; }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen">
+        <div class="splash-logo">⛪</div>
+        <div class="splash-text">نظام الخدمة الذكي</div>
+        <div class="designer-tag">تصميم ومبرمج التطبيق: جنش</div>
+    </div>
+
+    <div id="toast-container"></div>
+    <audio id="successSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+    <div class="dashboard">
+        <header>
+            <h1>⛪ تطبيق الخدمة الذكي</h1>
+            <p id="clock">جاري التحميل...</p>
+        </header>
+        <div class="main-buttons">
+            <button class="menu-btn" onclick="openModal('addModal')">➕ مخدوم جديد</button>
+            <button class="menu-btn" onclick="openModal('scanModal')">📸 تسجيل حضور</button>
+            <button class="menu-btn" onclick="openModal('reportModal')">📊 السجل العام</button>
+            <button class="menu-btn" style="background: #d35400;" onclick="openModal('absentModal')">⚠️ الغائبين</button>
+        </div>
+
+        <div class="sync-container">
+            <button class="sync-btn export-btn" onclick="openSyncModal('EXPORT')">📤 تصدير بيانات اليوم</button>
+            <button class="sync-btn import-btn" onclick="openSyncModal('IMPORT')">📥 استيراد بيانات اليوم</button>
+            <div style="grid-column: span 2; font-size: 12px; color: #666; margin-top: 5px;">مركز مزامنة المخدومين والحضور</div>
+        </div>
+    </div>
+
+    <div id="syncModal" class="modal">
+        <div class="popup-box">
+            <span class="close" onclick="closeModal('syncModal')">&times;</span>
+            <h2 id="syncTitle">مزامنة البيانات</h2>
+            <div style="background:#f9f9f9; padding:20px; border-radius:15px; border:1px solid #ddd; text-align: right;">
+                <label id="syncLabel" style="display:block; margin-bottom:10px; font-weight:bold;">اختر التاريخ المراد نقله:</label>
+                <input type="date" id="syncDate" class="search-input">
+                
+                <div id="importSection" style="display:none;">
+                    <label style="display:block; margin-top:15px; margin-bottom:10px; font-weight:bold;">الصق الكود هنا:</label>
+                    <textarea id="syncCodeArea" class="search-input" rows="5" placeholder="ضع الكود المستلم هنا..."></textarea>
+                </div>
+                
+                <button id="syncActionBtn" class="menu-btn" style="width:100%; margin-top:10px;"></button>
+                <p style="font-size: 11px; color: #777; margin-top: 10px;">* يتم تصدير الأسماء الجديدة + حضور هذا اليوم معاً.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyPopupModal" class="modal">
+        <div class="popup-box">
+            <span class="close" onclick="closeModal('historyPopupModal')">&times;</span>
+            <h2 id="historyName">تواريخ الحضور</h2>
+            <div class="table-wrapper"><table id="historyTable"><thead><tr><th>التاريخ</th></tr></thead><tbody></tbody></table></div>
+            <button class="menu-btn" style="width:100%; margin-top:15px;" onclick="closeModal('historyPopupModal')">إغلاق</button>
+        </div>
+    </div>
+
+    <div id="qrPopupModal" class="modal">
+        <div class="popup-box">
+            <span class="close" onclick="closeModal('qrPopupModal')">&times;</span>
+            <h2 id="popupName">الباركود</h2>
+            <div id="popupQrContainer" style="display: flex; justify-content: center; padding: 20px; background: white; border-radius: 10px; margin-bottom: 20px;"></div>
+            <button class="menu-btn" style="width:100%;" onclick="closeModal('qrPopupModal')">إغلاق</button>
+        </div>
+    </div>
+
+    <div id="scanModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="stopScanner(); closeModal('scanModal')">&times;</span>
+            <h2>📸 تسجيل حضور بالباركود</h2>
+            <input type="date" id="attendanceDate" class="search-input" onchange="loadTodayTable()">
+            <div id="reader"></div>
+            <div id="scanStatus">جاري فتح الكاميرا...</div>
+            <div style="background:#f9f9f9; padding:15px; border-radius:15px; margin-top:15px; border:1px solid #eee;">
+                <input type="text" id="manualSearch" onkeyup="filterManualList()" placeholder="بحث بالاسم للتحضير اليدوي..." class="search-input">
+                <select id="namesList" size="4" style="width:100%; padding:10px; margin-bottom:10px; border-radius:10px; border:1px solid #ddd;"></select>
+                <button class="menu-btn" style="background:var(--success); width:100%;" onclick="registerManual()">✅ تحضير المختار</button>
+            </div>
+            <h3>حاضرين اليوم</h3>
+            <div id="presentCount" class="count-badge">عدد الحاضرين اليوم: 0</div>
+            <div class="table-wrapper"><table id="todayTable"><thead><tr><th>الاسم</th><th>حذف</th></tr></thead><tbody></tbody></table></div>
+        </div>
+    </div>
+
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('addModal')">&times;</span>
+            <h2>إضافة مخدوم</h2>
+            <input type="text" id="mName" placeholder="الاسم الكامل" class="search-input">
+            <input type="tel" id="mPhone" placeholder="رقم التليفون" class="search-input">
+            <button class="menu-btn" style="background:var(--success); width:100%" onclick="addNewMember()">حفظ المخدوم</button>
+            <div id="qrcode" style="display: flex; justify-content: center; padding: 10px; background: white; border-radius: 10px; margin-top: 10px;"></div>
+            <h3>قائمة المخدومين</h3>
+            <div id="membersCount" class="count-badge">إجمالي المخدومين: 0</div>
+            <input type="text" id="searchMembers" onkeyup="renderMembersTable()" placeholder="ابحث في الأسماء..." class="search-input">
+            <div class="table-wrapper">
+                <table id="membersTable">
+                    <thead><tr><th>الاسم</th><th>رقم التليفون</th><th>حذف</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('reportModal')">&times;</span>
+            <h2>📊 السجل العام</h2>
+            <input type="text" id="searchKey" onkeyup="searchGlobal()" placeholder="بحث في السجل..." class="search-input">
+            <div class="table-wrapper"><table id="attendanceTable"><thead><tr><th>الاسم</th><th>التليفون</th><th>الأيام</th><th>حذف</th></tr></thead><tbody></tbody></table></div>
+            <button class="clear-all-btn" onclick="clearAttendanceData()">🗑️ مسح كل السجلات</button>
+        </div>
+    </div>
+
+    <div id="absentModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('absentModal')">&times;</span>
+            <h2>قائمة الغائبين</h2>
+            <input type="date" id="absentCheckDate" class="search-input" onchange="renderAbsentList()">
+            <div id="absentCount" class="count-badge">عدد الغائبين: 0</div>
+            <div class="table-wrapper"><table id="absentTable"><thead><tr><th>الاسم</th><th>التليفون</th></tr></thead><tbody></tbody></table></div>
+        </div>
+    </div>
+
+    <script>
+        let html5QrCode;
+        let members = JSON.parse(localStorage.getItem('church_members')) || [];
+        let attendance = JSON.parse(localStorage.getItem('attendance_data')) || [];
+        
+        const todayStr = new Date().toISOString().split('T')[0];
+        document.getElementById('attendanceDate').value = todayStr;
+
+        window.addEventListener('load', () => {
+            setTimeout(() => { document.getElementById('splash-screen').style.opacity = '0'; setTimeout(() => { document.getElementById('splash-screen').style.display = 'none'; }, 500); }, 1500);
+        });
+
+        function showToast(message, type) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast`;
+            toast.style.backgroundColor = type === 'success' ? 'var(--success)' : (type === 'warning' ? 'var(--warning)' : 'var(--danger)');
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 3000);
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = "block";
+            if(id === 'addModal') renderMembersTable();
+            if(id === 'scanModal') { loadTodayTable(); filterManualList(); setTimeout(startScanner, 400); }
+            if(id === 'reportModal') renderAttendanceSummary(attendance);
+            if(id === 'absentModal') { document.getElementById('absentCheckDate').value = todayStr; renderAbsentList(); }
+        }
+
+        function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+        // --- نظام المزامنة الشامل (مخدومين + حضور) ---
+        function openSyncModal(mode) {
+            const modal = document.getElementById('syncModal');
+            const title = document.getElementById('syncTitle');
+            const btn = document.getElementById('syncActionBtn');
+            const importSection = document.getElementById('importSection');
+            const syncDateInput = document.getElementById('syncDate');
+            
+            syncDateInput.value = new Date().toISOString().split('T')[0];
+            modal.style.display = "block";
+
+            if(mode === 'EXPORT') {
+                title.innerText = "📤 تصدير بيانات اليوم";
+                importSection.style.display = "none";
+                btn.innerText = "نسخ كود المزامنة";
+                btn.style.background = "#8e44ad";
+                btn.onclick = () => {
+                    const selectedDate = syncDateInput.value;
+                    const recordsOfDate = attendance.filter(a => a.date === selectedDate);
+                    
+                    // تجميع البيانات: المخدومين والحضور
+                    const packageData = {
+                        allMembers: members, // نرسل قائمة المخدومين لضمان وجود الأسماء الجديدة
+                        dailyAttendance: recordsOfDate,
+                        exportDate: selectedDate
+                    };
+
+                    const encodedData = btoa(unescape(encodeURIComponent(JSON.stringify(packageData))));
+                    
+                    const temp = document.createElement('textarea');
+                    document.body.appendChild(temp);
+                    temp.value = encodedData;
+                    temp.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(temp);
+                    
+                    showToast("تم نسخ كود المخدومين والحضور بنجاح!", "success");
+                };
+            } else {
+                title.innerText = "📥 استيراد بيانات اليوم";
+                importSection.style.display = "block";
+                btn.innerText = "تحديث البيانات الآن";
+                btn.style.background = "#27ae60";
+                btn.onclick = () => {
+                    const targetDate = syncDateInput.value;
+                    const code = document.getElementById('syncCodeArea').value.trim();
+                    if(!code) return showToast("الصق الكود أولاً!", "warning");
+
+                    try {
+                        const packageData = JSON.parse(decodeURIComponent(escape(atob(code))));
+                        
+                        // 1. استيراد المخدومين الجدد
+                        let newMembersAdded = 0;
+                        packageData.allMembers.forEach(m => {
+                            if(!members.some(exist => exist.phone === m.phone)) {
+                                members.push(m);
+                                newMembersAdded++;
+                            }
+                        });
+                        localStorage.setItem('church_members', JSON.stringify(members));
+
+                        // 2. استيراد حضور اليوم
+                        let attendanceAdded = 0;
+                        packageData.dailyAttendance.forEach(rec => {
+                            const exists = attendance.some(a => a.phone === rec.phone && a.date === targetDate);
+                            if(!exists) {
+                                attendance.push({ name: rec.name, phone: rec.phone, date: targetDate });
+                                attendanceAdded++;
+                            }
+                        });
+                        localStorage.setItem('attendance_data', JSON.stringify(attendance));
+
+                        showToast(`تم إضافة ${newMembersAdded} اسم جديد و ${attendanceAdded} حضور ليوم ${targetDate}`, "success");
+                        document.getElementById('syncCodeArea').value = "";
+                        closeModal('syncModal');
+                        location.reload(); // إعادة تحميل لتحديث كل الجداول
+                    } catch(e) {
+                        showToast("الكود غير صالح!", "danger");
+                    }
+                };
+            }
+        }
+
+        async function startScanner() {
+            const statusBox = document.getElementById('scanStatus');
+            if (html5QrCode && html5QrCode.isScanning) { try { await html5QrCode.stop(); } catch(e) {} }
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start({ facingMode: "environment" }, { fps: 15, qrbox: 250 }, (decodedText) => { processAttendance(decodedText); })
+            .then(() => { statusBox.innerText = "✅ الكاميرا تعمل"; statusBox.style.background = "#d4edda"; })
+            .catch(() => { statusBox.innerText = "❌ فشل الكاميرا"; });
+        }
+
+        async function stopScanner() { if (html5QrCode && html5QrCode.isScanning) { await html5QrCode.stop(); } }
+
+        function processAttendance(phoneCode) {
+            const date = document.getElementById('attendanceDate').value;
+            const person = members.find(m => m.phone === phoneCode);
+            if(!person) { showToast("المخدوم غير مسجل!", "danger"); return; }
+            const isAlreadyPresent = attendance.some(a => a.phone === phoneCode && a.date === date);
+            if(isAlreadyPresent) { showToast(`تم تحضير (${person.name}) مسبقاً!`, "warning"); return; }
+            attendance.push({ name: person.name, phone: person.phone, date: date });
+            localStorage.setItem('attendance_data', JSON.stringify(attendance));
+            document.getElementById('successSound').play();
+            showToast(`تم تحضير: ${person.name}`, "success");
+            loadTodayTable();
+        }
+
+        function showMemberQR(name, phone) {
+            document.getElementById('popupName').innerText = name;
+            document.getElementById('popupQrContainer').innerHTML = "";
+            new QRCode(document.getElementById("popupQrContainer"), { text: phone, width: 200, height: 200 });
+            document.getElementById('qrPopupModal').style.display = "block";
+        }
+
+        function showHistory(phone, name) {
+            document.getElementById('historyName').innerText = "تواريخ حضور: " + name;
+            const tbody = document.querySelector("#historyTable tbody");
+            tbody.innerHTML = attendance.filter(a => a.phone === phone).map(h => `<tr><td>${h.date}</td></tr>`).join('');
+            document.getElementById('historyPopupModal').style.display = "block";
+        }
+
+        function renderMembersTable() { 
+            const q = document.getElementById('searchMembers').value.toLowerCase();
+            const filtered = members.filter(m => m.name.toLowerCase().includes(q));
+            document.getElementById('membersCount').innerText = `إجمالي المخدومين: ${members.length}`;
+            document.querySelector("#membersTable tbody").innerHTML = filtered.map(m => `
+                <tr>
+                    <td style="color:var(--accent); text-decoration:underline; font-weight:bold; cursor:pointer;" onclick="showMemberQR('${m.name}', '${m.phone}')">${m.name}</td>
+                    <td>${m.phone}</td>
+                    <td><button class="del-btn" onclick="deleteMember('${m.phone}')">🗑️</button></td>
+                </tr>`).join(''); 
+        }
+
+        function deleteMember(phone) {
+            if(confirm('حذف؟')){
+                members = members.filter(x => x.phone !== phone);
+                localStorage.setItem('church_members', JSON.stringify(members));
+                renderMembersTable();
+                showToast("تم الحذف", "danger");
+            }
+        }
+
+        function addNewMember() {
+            const n = document.getElementById('mName').value.trim(), p = document.getElementById('mPhone').value.trim();
+            if(n && p) {
+                if(members.some(m => m.phone === p)) return showToast("التليفون مسجل مسبقاً!", "warning");
+                members.push({ name: n, phone: p });
+                localStorage.setItem('church_members', JSON.stringify(members));
+                renderMembersTable();
+                showToast(`تم إضافة: ${n}`, "success");
+                document.getElementById('mName').value = ""; document.getElementById('mPhone').value = "";
+            }
+        }
+
+        function loadTodayTable() { 
+            const d = document.getElementById('attendanceDate').value;
+            const filtered = attendance.filter(a => a.date === d);
+            document.getElementById('presentCount').innerText = `عدد الحاضرين اليوم: ${filtered.length}`;
+            document.querySelector("#todayTable tbody").innerHTML = filtered.map(a => `<tr><td>${a.name}</td><td><button class="del-btn" onclick="deleteRecord('${a.phone}','${a.date}')">🗑️</button></td></tr>`).join(''); 
+        }
+
+        function deleteRecord(p, d) {
+            if(confirm("حذف سجل الحضور؟")) {
+                attendance = attendance.filter(a => !(a.phone === p && a.date === d));
+                localStorage.setItem('attendance_data', JSON.stringify(attendance));
+                loadTodayTable();
+                showToast("تم الحذف", "warning");
+            }
+        }
+
+        function renderAbsentList() {
+            const d = document.getElementById('absentCheckDate').value;
+            const presentPhones = attendance.filter(a => a.date === d).map(a => a.phone);
+            const fullAbsent = members.filter(m => !presentPhones.includes(m.phone));
+            document.getElementById('absentCount').innerText = `عدد الغائبين: ${fullAbsent.length}`;
+            document.querySelector("#absentTable tbody").innerHTML = fullAbsent.map(m => `<tr><td>${m.name}</td><td>${m.phone}</td></tr>`).join('');
+        }
+
+        function renderAttendanceSummary(data) {
+            const s = {};
+            data.forEach(r => { if(!s[r.phone]) s[r.phone] = { name: r.name, count: 0, phone: r.phone }; s[r.phone].count++; });
+            const sorted = Object.values(s).sort((a, b) => b.count - a.count);
+            document.querySelector("#attendanceTable tbody").innerHTML = sorted.map(item => `
+                <tr><td>${item.name}</td><td>${item.phone}</td><td><span class="count-link" onclick="showHistory('${item.phone}', '${item.name}')">${item.count} أيام</span></td>
+                <td><button class="del-btn" onclick="deleteFullHistory('${item.phone}')">🗑️</button></td></tr>`).join('');
+        }
+
+        function deleteFullHistory(p) {
+            if(confirm("حذف كل سجلات هذا الشخص؟")) {
+                attendance = attendance.filter(a => a.phone !== p);
+                localStorage.setItem('attendance_data', JSON.stringify(attendance));
+                renderAttendanceSummary(attendance);
+                showToast("تم مسح السجل", "danger");
+            }
+        }
+
+        function filterManualList() { 
+            const q = document.getElementById('manualSearch').value.toLowerCase(); 
+            document.getElementById('namesList').innerHTML = members.filter(m => m.name.toLowerCase().includes(q)).map(m => `<option value="${m.phone}">${m.name}</option>`).join(''); 
+        }
+        function registerManual() { const p = document.getElementById('namesList').value; if(p) processAttendance(p); }
+
+        function searchGlobal() {
+            const q = document.getElementById('searchKey').value.toLowerCase();
+            const filtered = attendance.filter(a => a.name.toLowerCase().includes(q) || a.phone.includes(q));
+            renderAttendanceSummary(filtered);
+        }
+
+        function clearAttendanceData() {
+            if(confirm("مسح الكل؟")) { attendance = []; localStorage.setItem('attendance_data', JSON.stringify(attendance)); location.reload(); }
+        }
+
+        setInterval(() => { 
+            const opt = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            document.getElementById('clock').innerText = new Date().toLocaleString('ar-EG', opt); 
+        }, 1000);
+    </script>
+</body>
+</html>
